@@ -1,0 +1,217 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isClubMember() {
+      return isSignedIn() && userDocExists();
+    }
+
+    function isAdmin() {
+      return isClubMember() && (
+        currentUserData().isAdmin == true ||
+        currentUserData().role == 'Admin' ||
+        currentUserData().role == 'President'
+      );
+    }
+
+    function isOrganizer() {
+      return isAdmin() || (
+        isClubMember() && (
+          currentUserData().role == 'organizer' ||
+          currentUserData().role == 'Coordinator' ||
+          currentUserData().role == 'Club Coordinator'
+        )
+      );
+    }
+
+    function eventCountChangesBy(clubId, eventId, delta) {
+      let eventPath = /databases/$(database)/documents/clubs/$(clubId)/events/$(eventId);
+      let beforeEvent = get(eventPath).data;
+      let afterEvent = getAfter(eventPath).data;
+      return afterEvent.registeredCount == beforeEvent.registeredCount + delta
+        && (afterEvent.expectedParticipants == 0
+          || afterEvent.registeredCount <= afterEvent.expectedParticipants);
+    }
+
+    function registrationCountChangeIsValid(clubId, eventId) {
+      let registrationPath = /databases/$(database)/documents/clubs/$(clubId)/events/$(eventId)/registrations/$(request.auth.uid);
+      let beforeRegistration = get(registrationPath);
+      let afterRegistration = getAfter(registrationPath);
+      return isClubMember()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['registeredCount', 'updatedAt'])
+        && (
+          ((!beforeRegistration.exists() || beforeRegistration.data.status == 'Cancelled')
+            && afterRegistration.exists()
+            && afterRegistration.data.status == 'Registered'
+            && afterRegistration.data.studentUid == request.auth.uid
+            && request.resource.data.registeredCount == resource.data.registeredCount + 1)
+          || (beforeRegistration.exists()
+            && beforeRegistration.data.status == 'Registered'
+            && afterRegistration.exists()
+            && afterRegistration.data.status == 'Cancelled'
+            && beforeRegistration.data.studentUid == request.auth.uid
+            && request.resource.data.registeredCount == resource.data.registeredCount - 1)
+        );
+    }
+
+    function hasNoSensitivePasswordFields(data) {
+      return !data.keys().hasAny(['password', 'passwordHash', 'pass']);
+    }
+
+    // User profiles keyed by Firebase Auth UID
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+
+      // Self-registration is restricted to standard 'Member' role with isAdmin = false
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && hasNoSensitivePasswordFields(request.resource.data)
+        && request.resource.data.id == request.auth.uid
+        && request.resource.data.role == 'member'
+        && request.resource.data.isAdmin == false;
+
+      // Users can edit their own non-privileged profile fields, but can never alter their own role/isAdmin.
+      // Only an existing Admin can alter another user's role/isAdmin.
+      allow update: if isClubMember()
+        && hasNoSensitivePasswordFields(request.resource.data)
+        && (
+          (
+            request.auth.uid == userId
+            && request.resource.data.id == resource.data.id
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.isAdmin == resource.data.isAdmin
+          ) || (
+            isAdmin()
+            && request.auth.uid != userId
+          )
+        );
+
+      allow delete: if isAdmin() && request.auth.uid != userId;
+    }
+
+    // Club member directory
+    match /members/{memberId} {
+      allow read: if isClubMember();
+
+      allow create: if isSignedIn() && (
+        isAdmin() ||
+        (request.auth.uid == memberId && request.resource.data.role == 'member')
+      );
+
+      allow update: if isClubMember() && (
+        (
+          request.auth.uid == memberId
+          && request.resource.data.role == resource.data.role
+        ) || (
+          isAdmin()
+          && request.auth.uid != memberId
+        )
+      );
+
+      allow delete: if isAdmin() && request.auth.uid != memberId;
+    }
+
+    // Club events
+    match /events/{eventId} {
+      allow read: if isClubMember();
+
+      allow create: if isClubMember()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0;
+
+      allow update: if isClubMember()
+        && (isOrganizer() || resource.data.createdBy == request.auth.uid)
+        && request.resource.data.createdBy == resource.data.createdBy;
+
+      allow delete: if isClubMember()
+        && (isOrganizer() || resource.data.createdBy == request.auth.uid);
+    }
+
+    // Club tasks
+    match /tasks/{taskId} {
+      allow read: if isClubMember();
+
+      allow create: if isClubMember()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0;
+
+      allow update: if isClubMember()
+        && (
+          isOrganizer() ||
+          resource.data.createdBy == request.auth.uid ||
+          resource.data.assignedMemberId == request.auth.uid
+        )
+        && request.resource.data.createdBy == resource.data.createdBy;
+
+      allow delete: if isClubMember()
+        && (isOrganizer() || resource.data.createdBy == request.auth.uid);
+    }
+
+    // Club metadata
+    match /clubs/{clubId} {
+      allow read: if isClubMember();
+      allow write: if isAdmin();
+
+      match /events/{eventId} {
+        allow read: if isClubMember();
+        allow create: if isClubMember()
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0;
+        allow update: if isClubMember()
+          && (isOrganizer() || resource.data.createdBy == request.auth.uid
+            || registrationCountChangeIsValid(clubId, eventId))
+          && request.resource.data.createdBy == resource.data.createdBy;
+        allow delete: if isClubMember()
+          && (isOrganizer() || resource.data.createdBy == request.auth.uid);
+
+        match /registrations/{registrationId} {
+          allow read: if isClubMember();
+          allow create: if isClubMember()
+            && registrationId == request.auth.uid
+            && request.resource.data.studentUid == request.auth.uid
+            && request.resource.data.eventId == eventId
+            && request.resource.data.clubId == clubId
+            && request.resource.data.status == 'Registered'
+            && eventCountChangesBy(clubId, eventId, 1);
+          allow update: if isClubMember() && (
+            (registrationId == request.auth.uid
+              && request.resource.data.studentUid == resource.data.studentUid
+              && request.resource.data.eventId == resource.data.eventId
+              && request.resource.data.clubId == resource.data.clubId
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'registeredAt', 'updatedAt'])
+              && (
+                (resource.data.status == 'Registered'
+                  && request.resource.data.status == 'Cancelled'
+                  && eventCountChangesBy(clubId, eventId, -1))
+                || (resource.data.status == 'Cancelled'
+                  && request.resource.data.status == 'Registered'
+                  && eventCountChangesBy(clubId, eventId, 1))
+              ))
+            || isOrganizer()
+          );
+          allow delete: if isOrganizer();
+        }
+      }
+    }
+
+    // Deny all other collections by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

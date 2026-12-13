@@ -1,0 +1,32 @@
+# Local Android SDK and machine-specific settings
+local.properties
+**/local.properties
+
+# Gradle and Kotlin build state
+.gradle/
+.gradle-cache/
+.kotlin/
+**/build/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Local Firebase configuration and signing material
+app/google-services.json
+google-services.json
+*.jks
+*.keystore
+key.properties
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Bundled local JDKs are not required; use a system JDK 17+
+/jdk17/
+/jdk21/
