@@ -55,7 +55,7 @@ See [Architecture](docs/ARCHITECTURE.md) for navigation and package responsibili
 
 ## Authentication and authorization
 
-New public accounts receive the least-privilege `member` role. Authentication is handled by Firebase Auth; passwords are not stored in Firestore. The repository creates a `users/{uid}` profile and a `members/{uid}` directory record. An existing profile is loaded on sign-in. Privileged roles must be assigned through a trusted administrative process; never grant a role by editing a client-only value.
+New public accounts receive the least-privilege `member` role. Authentication is handled by Firebase Auth; passwords are not stored in Firestore. The repository creates a `users/{uid}` profile and a `members/{uid}` directory record. An existing profile is loaded on sign-in. Privileged roles must be assigned through a trusted administrative process.
 
 Firestore rules are in [`firestore.rules`](firestore.rules). They are security boundaries, not a substitute for Firebase Console setup. Review [Firebase setup](docs/FIREBASE_SETUP.md) and [database schema](docs/DATABASE_SCHEMA.md) before deployment.
 
@@ -102,33 +102,21 @@ Install a debug APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-If a release artifact is generated, it belongs in `release/`. Confirm its package/version and signing state before distributing it. Release installation may require enabling installation from the chosen file manager.
-
 ## Screenshots
 
-Put genuine device captures in `docs/screenshots/` and link them here. Capture login, registration, dashboard, event list/detail and registration, tasks, directory, and AI planner when those flows are available in the configured Firebase project. Do not include real member data, email addresses, or account details.
+![ ](docs/screenshots/Screenshot_20261214_001946.png)
 
-## Testing
+![ ](docs/screenshots/Screenshot_20261214_002053.png)
 
-The repository includes JVM unit tests in `app/src/test`. Android UI test dependencies and instrumentation setup are present. Execute the commands above in the target environment and record only the tasks that actually pass. Emulator tests and Firebase integration require a configured Android SDK/device and Firebase project.
+![ ](docs/screenshots/Screenshot_20261214_002127.png)
 
-## APK download
+![ ](docs/screenshots/Screenshot_20261214_002148.png)
 
-The locally produced `release/ClubTrackAI-1.0-unsigned.apk` is an unsigned release build. It is not installable as a normal signed distribution until you sign it with your own private release key. Do not commit the signing key or its passwords. Package ID is `com.clubtrack.ai`, version is `1.0` (code 1), and minimum Android version is API 26.
+![ ](docs/screenshots/Screenshot_20261214_002210.png)
 
-## Roadmap
+![ ](docs/screenshots/Screenshot_20261214_002319.png)
 
-- Add automated Firestore rules tests for member/organizer permission boundaries.
-- Add UI instrumentation coverage for authentication and key workflows.
-- Connect event registration and cancellation repository operations to the event detail UI.
-- Add an intentional offline cache/synchronization strategy (Room definitions alone do not provide one today).
-- Improve secure organizer provisioning and event registration policy validation.
-- Add verified, privacy-safe screenshots after device review.
 
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Please include reproducible verification details and keep Firebase credentials, personal data, build outputs, and local machine settings out of commits.
-
-## License
-
-No license file was present when this repository was reviewed. Add a license only after selecting the terms under which the project may be used.
