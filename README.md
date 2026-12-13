@@ -107,17 +107,17 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 <p align="center">
   <img src="docs/screenshots/Screenshot_20261214_001946.png" width="30%" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/Screenshot_20261214_002053.png" />
+  <img src="docs/screenshots/Screenshot_20261214_002053.png" width="30%" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/Screenshot_20261214_002127.png" />
+  <img src="docs/screenshots/Screenshot_20261214_002127.png" width="30%" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/Screenshot_20261214_002148.png" />
+  <img src="docs/screenshots/Screenshot_20261214_002148.png" width="30%" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/Screenshot_20261214_002210.png" />
+  <img src="docs/screenshots/Screenshot_20261214_002210.png" width="30%" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/Screenshot_20261214_002319.png" />
+  <img src="docs/screenshots/Screenshot_20261214_002319.png" width="30%" />
 </p>
 
 ## Contributing
